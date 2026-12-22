@@ -1,0 +1,78 @@
+name: Mac
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Build the app and dictate with it
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: scripts/build-app.sh universal
+      - run: lipo -archs "dist/MurMur Flow.app/Contents/MacOS/MurMurFlow"
+      - run: Tests/EndToEnd/run.sh
+      - run: ditto -c -k --keepParent "dist/MurMur Flow.app" dist/MurMur-Flow.zip
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MurMur-Flow
+          path: dist/MurMur-Flow.zip
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: end-to-end
+          path: |
+            dist/shots
+            dist/app.log
+          if-no-files-found: ignore
+
+  test:
+    name: Test on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Apple silicon, os: macos-26 }
+          - { name: Intel, os: macos-26-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  screens:
+    name: Photograph every screen
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --product MurMurFlow
+      - name: Take screenshots
+        run: |
+          app="dist/MurMur Flow.app/Contents"
+          mkdir -p "$app/MacOS" "$app/Resources" "$app/Frameworks"
+          bin="$(swift build --show-bin-path)"
+          cp "$bin/MurMurFlow" "$app/MacOS/"
+          cp Resources/Info.plist "$app/"
+          cp Resources/AppIcon.icns Resources/sample.wav "$app/Resources/"
+          ditto "$(find .build/artifacts -type d -path '*macos*' -name whisper.framework | head -1)" "$app/Frameworks/whisper.framework"
+          codesign --force --deep --sign - "dist/MurMur Flow.app"
+          "$app/MacOS/MurMurFlow" --screenshots "$PWD/dist/screens"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: dist/screens
