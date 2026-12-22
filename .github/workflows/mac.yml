@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: apple-silicon-and-intel-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -34,6 +34,23 @@ jobs:
         if: always()
         with:
           name: end-to-end
+          path: |
+            dist/shots
+            dist/app.log
+          if-no-files-found: ignore
+
+  intel:
+    name: Dictate on Intel
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build-app.sh
+      - run: Tests/EndToEnd/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: end-to-end-intel
           path: |
             dist/shots
             dist/app.log

@@ -27,6 +27,9 @@ if [[ ! -d "$framework" ]]; then
     framework="$(find .build/artifacts -type d -path '*macos*' -name whisper.framework | head -1)"
 fi
 ditto "$framework" "$app/Contents/Frameworks/whisper.framework"
+if lipo "$app/Contents/MacOS/MurMurFlow" -verify_arch x86_64; then
+    scripts/speed-up-intel.sh "$app/Contents/Frameworks/whisper.framework"
+fi
 
 identity="${SIGN_IDENTITY:--}"
 options=()
