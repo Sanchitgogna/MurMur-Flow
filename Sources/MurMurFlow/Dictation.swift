@@ -40,8 +40,9 @@ final class Dictation {
     }
 
     private(set) var stage = Stage.hidden { didSet { stageChanged() } }
-    /// When the current stage began, for animations.
-    private(set) var stageStarted = Date.timeIntervalSinceReferenceDate
+    /// The last stage that had something to show. The pill keeps drawing it while it fades out.
+    private(set) var shown = Stage.listening(handsFree: false)
+    @ObservationIgnored private(set) var shownSince = Date.timeIntervalSinceReferenceDate
     @ObservationIgnored let line = VoiceLine()
     @ObservationIgnored var onStage: (Stage) -> Void = { _ in }
     @ObservationIgnored var needsSetup: () -> Void = {}
@@ -189,7 +190,10 @@ final class Dictation {
     private func say(_ message: String) { stage = .message(message) }
 
     private func stageChanged() {
-        stageStarted = Date.timeIntervalSinceReferenceDate
+        if stage != .hidden {
+            shown = stage
+            shownSince = Date.timeIntervalSinceReferenceDate
+        }
         dismissal?.cancel()
         if case .message(let text) = stage {
             dismissal = Task {

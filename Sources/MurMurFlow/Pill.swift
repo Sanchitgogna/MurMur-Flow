@@ -26,7 +26,7 @@ struct PillView: View {
 
     @ViewBuilder
     private func content(at time: TimeInterval) -> some View {
-        switch dictation.stage {
+        switch dictation.shown {
         case .message(let text):
             Text(text)
                 .font(.system(size: 13, weight: .medium))
@@ -34,7 +34,7 @@ struct PillView: View {
                 .fixedSize()
                 .padding(.horizontal, 18)
         case .hidden, .thinking:
-            line(at: time, thinking: time - dictation.stageStarted)
+            line(at: time, thinking: time - dictation.shownSince)
         case .listening(let handsFree):
             HStack(spacing: 0) {
                 line(at: time, thinking: nil, trailing: handsFree ? 10 : Self.inset)
